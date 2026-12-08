@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/dim</item>
+        <item name="android:textColorHint">@color/muted</item>
+    </style>
+    <style name="SolaDialogDark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#55D6F5</item>
+        <item name="android:colorBackground">#151C22</item>
+    </style>
+    <style name="SolaDialogLight" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#0284C7</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+    </style>
+</resources>
+

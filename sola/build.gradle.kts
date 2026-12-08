@@ -1,0 +1,32 @@
+plugins {
+    id("com.android.library")
+}
+
+android {
+    namespace = "dev.sola"
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 26
+        buildConfigField("String", "VERSION_NAME", "\"1.0.5\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
+
+    lint {
+        abortOnError = false
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2")
+}

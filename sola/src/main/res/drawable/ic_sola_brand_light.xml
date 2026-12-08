@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="115dp"
+    android:height="32dp"
+    android:viewportWidth="115.0"
+    android:viewportHeight="32.0">
+    <!-- Enlarged Boxed S in Sky Blue Accent for Light Mode (29x30 box, 4.8-stroke S spanning 24 units) -->
+    <path
+        android:fillColor="#0284C7"
+        android:fillType="evenOdd"
+        android:pathData="M8.5 3a4.5 4.5 0 0 0-4.5 4.5V12.9a4.5 4.5 0 0 0 4.5 4.5H20.2V22.2H4V27H20.5a4.5 4.5 0 0 0 4.5-4.5V17.1a4.5 4.5 0 0 0-4.5-4.5H8.8V7.8H25V3zM4.5 0h20A4.5 4.5 0 0 1 29 4.5v21a4.5 4.5 0 0 1-4.5 4.5h-20A4.5 4.5 0 0 1 0 25.5v-21A4.5 4.5 0 0 1 4.5 0z" />
+    <!-- O in Deep Slate Black -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M 48.5909,0.0000 C 40.2681,-0.0092 33.5092,6.7282 33.5000,15.0541 C 33.4908,23.3800 40.2282,30.1358 48.5510,30.1450 C 56.8738,30.1542 63.6327,23.4168 63.6450,15.0909 C 63.6542,6.7681 56.9137,0.0123 48.5909,0.0000 Z M 48.5602,23.1868 C 44.0799,23.1807 40.4490,19.5436 40.4521,15.0633 C 40.4612,10.5799 44.0983,6.9521 48.5786,6.9582 C 53.0651,6.9643 56.6898,10.6013 56.6837,15.0848 C 56.6806,19.5651 53.0406,23.1929 48.5602,23.1868 Z" />
+    <!-- L in Deep Slate Black -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M 73.6863,22.5498 L 73.7108,1.0098 H 67.1053 V 29.1308 H 79.8257 L 83.3554,22.5498 H 73.6863 Z" />
+    <!-- A in Deep Slate Black -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M 98.4276,14.9547 L 106.0298,29.1317 H 113.5001 L 98.4276,1.0322 L 83.3551,29.1317 L 90.8315,29.1133 L 98.4276,14.9547 Z" />
+</vector>

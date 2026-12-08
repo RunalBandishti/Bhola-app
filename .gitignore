@@ -1,0 +1,27 @@
+# Build
+app/build/
+build/
+.gradle/
+local.properties
+*.apk
+*.iml
+.idea/
+
+# Analysis working files (large, regenerable)
+work/
+tools/*.jar
+chrome_profile/
+
+# OS
+.DS_Store
+
+olaimage.png
+Ola-Electric_5.4.1_apkcube.apks
+
+# Signing secrets — never commit
+*.jks
+keystore.properties
+telegram.properties
+
+# Baked backend domains — kept out of open source; builders supply their own
+backend.properties

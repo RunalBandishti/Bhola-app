@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-seed="mint">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ola Companion — Material 3 Expressive Android 16 Mockup Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..700,0..1,-50..200"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <div class="studio-shell">
+    <!-- Top Studio Chrome -->
+    <header class="studio-topbar">
+      <div class="studio-brand">
+        <div class="brand-burst" aria-hidden="true">
+          <svg viewBox="0 0 40 40" class="burst-svg">
+            <path class="burst-path"
+              d="M20 1.5 L24.2 5.2 L29.7 4.1 L31.6 9.4 L36.9 11.3 L35.8 16.8 L39.5 21 L35.8 25.2 L36.9 30.7 L31.6 32.6 L29.7 37.9 L24.2 36.8 L20 40.5 L15.8 36.8 L10.3 37.9 L8.4 32.6 L3.1 30.7 L4.2 25.2 L0.5 21 L4.2 16.8 L3.1 11.3 L8.4 9.4 L10.3 4.1 L15.8 5.2 Z" />
+          </svg>
+          <span class="material-symbols-rounded brand-glyph">electric_moped</span>
+        </div>
+        <div>
+          <div class="studio-title">Ola Companion <span class="m3-badge">Material 3 Expressive</span></div>
+          <div class="studio-sub">Android 16 · Dynamic Color HCT · Compose Material3 1.4+ Interactive Mockups</div>
+        </div>
+      </div>
+
+      <!-- Studio Mode Switcher (M3 Connected Button Group) -->
+      <nav class="studio-view-tabs" role="tablist" aria-label="Studio mode">
+        <button class="view-tab active" data-view="prototype" role="tab">
+          <span class="material-symbols-rounded">smartphone</span>
+          <span>Interactive Flows</span>
+        </button>
+        <button class="view-tab" data-view="gallery" role="tab">
+          <span class="material-symbols-rounded">grid_view</span>
+          <span>All Screens Gallery</span>
+        </button>
+        <button class="view-tab" data-view="spec" role="tab">
+          <span class="material-symbols-rounded">palette</span>
+          <span>M3 Expressive System</span>
+        </button>
+      </nav>
+
+      <!-- Live Material You Dynamic Color Controls -->
+      <div class="studio-controls">
+        <div class="seed-picker" title="Material You Dynamic Wallpaper Seed">
+          <span class="seed-label">Wallpaper Seed</span>
+          <button class="seed-dot active" data-seed="mint" style="--dot:#3BE39E" title="Electric Mint"></button>
+          <button class="seed-dot" data-seed="coral" style="--dot:#FF7D59" title="Hyper Sunset"></button>
+          <button class="seed-dot" data-seed="cobalt" style="--dot:#6391FF" title="Pixel Cobalt"></button>
+          <button class="seed-dot" data-seed="volt" style="--dot:#D4DB28" title="Ola Volt Lime"></button>
+        </div>
+        <button class="mode-toggle" id="themeToggleBtn" title="Toggle Dark / Light theme">
+          <span class="material-symbols-rounded" id="themeToggleIcon">dark_mode</span>
+          <span id="themeToggleText">Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="studio-main" id="studioMain"></main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
