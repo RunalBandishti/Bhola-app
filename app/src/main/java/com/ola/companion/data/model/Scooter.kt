@@ -39,6 +39,21 @@ data class ScooterStatus(
         it.equals("true", true) || it.equals("connected", true) || it == "1"
     } == true
     val socPercent: Int? get() = batterySoc?.toInt()
+    val eta80: String? get() = chargeEta("80%", timeTo80Charge)
+    val etaFull: String? get() = chargeEta("Full", timeToFullCharge)
+}
+
+/** Ola sends ETA as an epoch timestamp (s or ms); show it as a clock time. Non-numeric values pass through. */
+internal fun chargeEta(label: String, raw: String?): String? {
+    val v = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val n = v.toDoubleOrNull()?.toLong() ?: return v
+    if (n < 1_000_000_000L) return v // not an epoch value
+    val millis = if (n < 100_000_000_000L) n * 1000 else n
+    val zone = java.time.ZoneId.systemDefault()
+    val at = java.time.Instant.ofEpochMilli(millis).atZone(zone)
+    val sameDay = at.toLocalDate() == java.time.LocalDate.now(zone)
+    val pattern = if (sameDay) "h:mm a" else "d MMM, h:mm a"
+    return "$label by " + at.format(java.time.format.DateTimeFormatter.ofPattern(pattern))
 }
 
 data class Range(

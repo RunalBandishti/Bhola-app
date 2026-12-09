@@ -123,8 +123,7 @@ fun EnergyScreen(viewModel: HomeViewModel) {
                             )
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val eta = state.status?.timeTo80Charge?.takeIf { it.isNotBlank() }
-                                    ?: state.status?.timeToFullCharge?.takeIf { it.isNotBlank() }
+                                val eta = state.status?.eta80 ?: state.status?.etaFull
                                     ?: if (charging) "Charging" else "Standby"
                                 EnergyMetaChip(Icons.Rounded.Schedule, eta)
                                 EnergyMetaChip(Icons.Rounded.Bolt, "Cap ${state.chargeLimit}%")
