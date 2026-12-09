@@ -34,8 +34,7 @@ object ScooterAlerts {
 
         if (charging && soc != null) {
             val name = vehicleName?.takeIf { it.isNotBlank() } ?: Graph.tokenStore(context).lastVehicleName ?: "Ola S1"
-            val eta = status.timeTo80Charge?.takeIf { it.isNotBlank() && soc < 80 }
-                ?: status.timeToFullCharge?.takeIf { it.isNotBlank() }
+            val eta = status.eta80?.takeIf { soc < 80 } ?: status.etaFull
             val rangeKm = status.range?.primary ?: status.homeRange?.toDoubleOrNull()?.toInt()
             ScooterNotifier.updateChargingLive(
                 context = context,

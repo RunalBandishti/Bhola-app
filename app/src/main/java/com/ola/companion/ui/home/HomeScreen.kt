@@ -194,7 +194,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
                             )
                         }
                         Text(
-                            status?.timeTo80Charge?.takeIf { it.isNotBlank() } ?: "Cap ${state.chargeLimit}%",
+                            status?.eta80 ?: "Cap ${state.chargeLimit}%",
                             style = MaterialTheme.typography.labelSmall,
                             color = cs.onSurfaceVariant,
                         )
