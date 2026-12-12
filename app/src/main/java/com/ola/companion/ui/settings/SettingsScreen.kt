@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.Garage
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +86,9 @@ fun SettingsScreen(
     onOpenGarage: (() -> Unit)? = null,
     onOpenExplorer: (() -> Unit)? = null,
     onOpenSecurity: (() -> Unit)? = null,
+    onSwitchVehicle: (() -> Unit)? = null,
+    onSignOut: (() -> Unit)? = null,
+    onSessionImported: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -169,17 +174,31 @@ fun SettingsScreen(
                                 color = cs.onPrimaryContainer,
                             )
                             Text(
-                                when {
-                                    !store.oemAuthToken.isNullOrBlank() -> "OEM token (${store.oemAuthToken!!.take(10)}…)"
-                                    !store.accessToken.isNullOrBlank() -> "Ola session present, no OEM token"
-                                    else -> "No token stored"
-                                },
+                                store.lastVehicleName ?: "No scooter selected",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = cs.onPrimaryContainer.copy(alpha = 0.8f),
                             )
                         }
                     }
+                    if (onSignOut != null) {
+                        TextButton(onClick = onSignOut) { Text("Sign out") }
+                    }
                 }
+            }
+        }
+
+        onSwitchVehicle?.let { open ->
+            item {
+                NavEntryRow(
+                    icon = Icons.Rounded.DirectionsBike,
+                    title = "Switch vehicle",
+                    subtitle = "Choose a scooter linked to this account",
+                    containerColor = cs.secondaryContainer,
+                    contentColor = cs.onSecondaryContainer,
+                    iconBg = cs.secondary,
+                    iconFg = cs.onSecondary,
+                    onClick = open,
+                )
             }
         }
 
@@ -387,6 +406,7 @@ fun SettingsScreen(
                                 if (pasted.isNotBlank()) {
                                     store.oemAuthToken = pasted
                                     saved = true
+                                    onSessionImported?.invoke()
                                 }
                             }
                             .padding(horizontal = 18.dp, vertical = 10.dp),

@@ -6,6 +6,8 @@ import com.ola.companion.data.OlaRepository
 import com.ola.companion.data.Result
 import com.ola.companion.data.model.BatteryConsumptionSummary
 import com.ola.companion.data.model.RideRecord
+import com.ola.companion.data.model.ScooterPosition
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +22,14 @@ data class RidesUiState(
     val rides: List<RideRecord> = emptyList(),
     val battery: BatteryConsumptionSummary? = null,
     val error: String? = null,
+    val location: RideLocationState = RideLocationState.Loading,
 )
+
+sealed interface RideLocationState {
+    data object Loading : RideLocationState
+    data class Unavailable(val message: String) : RideLocationState
+    data class Available(val position: ScooterPosition) : RideLocationState
+}
 
 class RidesViewModel(private val repo: OlaRepository) : ViewModel() {
 
@@ -28,9 +37,23 @@ class RidesViewModel(private val repo: OlaRepository) : ViewModel() {
     val state: StateFlow<RidesUiState> = _state.asStateFlow()
 
     private val stamp = SimpleDateFormat("EEE, d MMM · h:mm a", Locale.ENGLISH)
+    private var locationRequest: Job? = null
 
     init {
         load()
+    }
+
+    fun refreshLocation() {
+        if (locationRequest?.isActive == true) return
+        locationRequest = viewModelScope.launch {
+            _state.update { it.copy(location = RideLocationState.Loading) }
+            val location = when (val result = repo.lastReportedScooterLocation()) {
+                is Result.Ok -> result.value?.let { RideLocationState.Available(it) }
+                    ?: RideLocationState.Unavailable("The scooter hasn’t reported a location.")
+                is Result.Err -> RideLocationState.Unavailable(result.message)
+            }
+            _state.update { it.copy(location = location) }
+        }
     }
 
     fun load() {

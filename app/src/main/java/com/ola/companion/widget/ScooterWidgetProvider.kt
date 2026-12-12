@@ -9,9 +9,11 @@ import android.widget.RemoteViews
 import com.ola.companion.R
 import com.ola.companion.data.Graph
 import com.ola.companion.data.Result
+import com.ola.companion.notify.ScooterAlerts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ScooterWidgetProvider : AppWidgetProvider() {
 
@@ -23,16 +25,19 @@ class ScooterWidgetProvider : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val repo = Graph.repository(context)
-                if (Graph.tokenStore(context).isLoggedIn()) {
-                    val status = (repo.scooterStatus() as? Result.Ok)?.value
-                    val info = (repo.scooterInfo() as? Result.Ok)?.value
-                    if (status != null) {
-                        WidgetSnapshot.write(context, status, info)
-                        com.ola.companion.notify.ScooterAlerts.process(context, status, repo.chargeLimit, info?.vehicleName)
+                val store = Graph.tokenStore(context)
+                val session = store.vehicleSession()
+                val vehicleId = session.vehicleId
+                val status = if (vehicleId != null) (repo.scooterStatus() as? Result.Ok)?.value else null
+                val info = if (status != null) (repo.scooterInfo() as? Result.Ok)?.value else null
+                withContext(Dispatchers.Main.immediate) {
+                    if (status != null && vehicleId != null && session == store.vehicleSession()) {
+                        WidgetSnapshot.write(context, vehicleId, status, info)
+                        ScooterAlerts.process(context, vehicleId, status, repo.chargeLimit, info?.vehicleName)
                     }
+                    val fresh = WidgetSnapshot.read(context)
+                    ids.forEach { render(context, manager, it, fresh) }
                 }
-                val fresh = WidgetSnapshot.read(context)
-                ids.forEach { render(context, manager, it, fresh) }
             } finally {
                 pending.finish()
             }

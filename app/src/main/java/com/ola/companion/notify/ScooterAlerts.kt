@@ -1,5 +1,6 @@
 package com.ola.companion.notify
 
+import android.app.NotificationManager
 import android.content.Context
 import androidx.core.content.edit
 import com.ola.companion.data.Graph
@@ -19,21 +20,36 @@ object ScooterAlerts {
     private const val ID_TAMPER = 2004
     private const val ID_FALL = 2005
 
-    fun process(context: Context, status: ScooterStatus, chargeLimit: Int, vehicleName: String? = null) {
-        if (!Graph.tokenStore(context).alertsEnabled) {
+    @Synchronized
+    fun onVehicleSelectionChanged(context: Context) {
+        ScooterNotifier.cancelChargingLive(context)
+        context.getSystemService(NotificationManager::class.java)?.let { manager ->
+            listOf(ID_CHARGE, ID_LIMIT, ID_LOW, ID_TAMPER, ID_FALL).forEach { manager.cancel(it) }
+        }
+    }
+
+    @Synchronized
+    fun process(context: Context, vehicleId: String, status: ScooterStatus, chargeLimit: Int, vehicleName: String? = null) {
+        val store = Graph.tokenStore(context)
+        if (store.udaUuid != vehicleId) return
+        if (!store.alertsEnabled) {
             ScooterNotifier.cancelChargingLive(context)
             return
         }
         ScooterNotifier.ensureChannels(context)
         val prefs = context.getSharedPreferences("ola_alert_state", Context.MODE_PRIVATE)
+        if (prefs.getString("vehicle_id", null) != vehicleId) {
+            prefs.edit {
+                clear()
+                putString("vehicle_id", vehicleId)
+            }
+        }
 
-        val charging = status.chargingStatus?.let {
-            it.contains("CHARGING", true) && !it.contains("NOT", true)
-        } ?: false
+        val charging = status.isCharging
         val soc = status.socPercent
 
         if (charging && soc != null) {
-            val name = vehicleName?.takeIf { it.isNotBlank() } ?: Graph.tokenStore(context).lastVehicleName ?: "Ola S1"
+            val name = vehicleName?.takeIf { it.isNotBlank() } ?: store.lastVehicleName ?: "Ola S1"
             val eta = status.timeTo80Charge?.takeIf { it.isNotBlank() && soc < 80 }
                 ?: status.timeToFullCharge?.takeIf { it.isNotBlank() }
             val rangeKm = status.range?.primary ?: status.homeRange?.toDoubleOrNull()?.toInt()

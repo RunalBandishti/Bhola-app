@@ -35,10 +35,57 @@ data class ScooterStatus(
     @SerializedName("tech_pack_status") val techPackStatus: String? = null,
     @SerializedName("status") val status: String? = null,
 ) {
+    /** The original treats the scooter as online only when is_connected is exactly "CONNECTED". */
     val connected: Boolean get() = isConnected?.let {
-        it.equals("true", true) || it.equals("connected", true) || it == "1"
+        it.equals("connected", true) || it.equals("true", true) || it == "1"
     } == true
     val socPercent: Int? get() = batterySoc?.toInt()
+
+    /**
+     * Server sends enum names, not LOCKED/UNLOCKED. The original maps
+     * LOCK / PARTIAL_LOCK -> locked, UNLOCK / PARTIAL_UNLOCK -> unlocked,
+     * LOCK_STATUS_UNKNOWN / anything else -> unknown.
+     */
+    val isLocked: Boolean? get() = when (lockStatus?.trim()?.uppercase()) {
+        "LOCK", "PARTIAL_LOCK" -> true
+        "UNLOCK", "PARTIAL_UNLOCK" -> false
+        else -> null
+    }
+
+    /** True while the lock state is a partial/transitional one. */
+    val isPartialLock: Boolean get() = lockStatus?.trim()?.uppercase()?.let {
+        it == "PARTIAL_LOCK" || it == "PARTIAL_UNLOCK"
+    } == true
+
+    /** trunk_status: ON = open, OFF = closed, TRUNK_STATUS_UNKNOWN/other = unknown. */
+    val isTrunkOpen: Boolean? get() = when (trunkStatus?.trim()?.uppercase()) {
+        "ON" -> true
+        "OFF" -> false
+        else -> null
+    }
+
+    /** charging_status_ex is the field the app trusts: NOT_CHARGING / SLOW_CHARGING / FAST_CHARGING. */
+    val isCharging: Boolean get() = chargingStatusEx?.trim()?.uppercase()?.let {
+        it == "SLOW_CHARGING" || it == "FAST_CHARGING"
+    } == true
+
+    val isRiding: Boolean get() = vehicleMode?.trim().equals("DRIVE", ignoreCase = true)
+    val isVacationMode: Boolean get() = vehicleMode?.trim().equals("VACATION_MODE", ignoreCase = true)
+    val isDeepSleep: Boolean get() = sleepState?.trim().equals("DEEP_SLEEP", ignoreCase = true)
+    val isTampered: Boolean get() = isVehicleTampered == true
+    val isFallDetected: Boolean get() = isVehicleFallDetected == true
+
+    /**
+     * vehicle_mode is the vehicle STATE (Parked / Riding / Vacation), not the drive
+     * mode (ECO / Sport / …). Labelled honestly so the UI never conflates the two.
+     */
+    val vehicleStateLabel: String? get() = when (vehicleMode?.trim()?.uppercase()) {
+        "PARKED" -> "Parked"
+        "DRIVE" -> "Riding"
+        "VACATION_MODE" -> "Vacation"
+        null, "", "VEHICLE_MODE_UNKNOWN" -> null
+        else -> vehicleMode?.trim()
+    }
 }
 
 data class Range(
@@ -92,7 +139,7 @@ data class OrdersInfoResponse(
 )
 
 data class OrdersData(
-    @SerializedName("two_wheeler") val twoWheeler: List<OrderVehicle>? = null,
+    @SerializedName("two_wheeler") val twoWheeler: List<OrderVehicle?>? = null,
     @SerializedName("bess") val bess: List<OrderVehicle>? = null,
     @SerializedName("purchaseLink") val purchaseLink: String? = null,
 )
@@ -102,10 +149,29 @@ data class OrderVehicle(
     @SerializedName("vin") val vin: String? = null,
     @SerializedName("scooter_name") val scooterName: String? = null,
     @SerializedName("vehicle_variant") val vehicleVariant: String? = null,
+    @SerializedName("vehicle_variant_number") val vehicleVariantNumber: String? = null,
     @SerializedName("registration_number") val registrationNumber: String? = null,
+    @SerializedName("scooter_colour") val colour: String? = null,
     @SerializedName("scooter_colour_name") val colourName: String? = null,
+    @SerializedName("scooter_tracking_asset_url") val assetUrl: String? = null,
+    @SerializedName("scooter_tracking_asset_url_dark") val assetUrlDark: String? = null,
     @SerializedName("battery_soc") val batterySoc: String? = null,
     @SerializedName("range") val range: String? = null,
+    @SerializedName("order_id") val orderId: String? = null,
     @SerializedName("order_status") val orderStatus: String? = null,
+    @SerializedName("user_type") val userType: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("oms_name") val omsName: String? = null,
+    @SerializedName("member_id") val memberId: Int? = null,
     @SerializedName("primary_user_name") val primaryUserName: String? = null,
-)
+) {
+    /** A scooter shared with this user as an invited rider. */
+    val isShared: Boolean get() = userType?.equals("SECONDARY", ignoreCase = true) == true
+    val isDelivered: Boolean get() = orderStatus?.equals("DELIVERED", ignoreCase = true) == true
+
+    /**
+     * The original lists only vehicles the user can actually operate:
+     * owned ones that are DELIVERED, plus scooters shared with the user.
+     */
+    val isSelectable: Boolean get() = !udaUuid.isNullOrBlank() && (isDelivered || isShared)
+}

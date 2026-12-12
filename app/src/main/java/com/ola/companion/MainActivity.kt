@@ -38,15 +38,24 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,6 +80,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ola.companion.data.Graph
 import com.ola.companion.data.OlaRepository
+import com.ola.companion.notify.ScooterAlerts
 import com.ola.companion.ui.common.bouncyClickable
 import com.ola.companion.ui.energy.EnergyScreen
 import com.ola.companion.ui.explorer.ApiExplorerScreen
@@ -76,6 +88,7 @@ import com.ola.companion.ui.garage.GarageScreen
 import com.ola.companion.ui.home.HomeScreen
 import com.ola.companion.ui.home.HomeViewModel
 import com.ola.companion.ui.login.LoginScreen
+import com.ola.companion.ui.login.VehicleSelectionScreen
 import com.ola.companion.ui.ridehistory.RidesScreen
 import com.ola.companion.ui.ridehistory.RidesViewModel
 import com.ola.companion.ui.security.SecurityConsoleScreen
@@ -85,6 +98,8 @@ import com.ola.companion.ui.theme.OlaCompanionTheme
 import com.ola.companion.ui.theme.OlaMotion
 import com.ola.companion.ui.theme.ThemeMode
 import com.ola.companion.ui.tweaks.TweaksScreen
+import com.ola.companion.widget.ScooterWidgetProvider
+import com.ola.companion.widget.WidgetSnapshot
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
@@ -143,22 +158,65 @@ class MainActivity : ComponentActivity() {
             }
 
             OlaCompanionTheme(mode = themeMode, seed = colorSeed) {
-                val nav = rememberNavController()
+                var vehicleScreenVersion by rememberSaveable { mutableIntStateOf(0) }
+                var start by rememberSaveable {
+                    mutableStateOf(when {
+                        !store.isLoggedIn() -> "login"
+                        repository.activeVehicleId == null -> "chooseVehicle"
+                        else -> "home"
+                    })
+                }
+                val nav = key(vehicleScreenVersion) { rememberNavController() }
+                val vehicleScope = remember(vehicleScreenVersion) {
+                    object : ViewModelStoreOwner {
+                        override val viewModelStore = ViewModelStore()
+                    }
+                }
+                DisposableEffect(vehicleScope) {
+                    onDispose { vehicleScope.viewModelStore.clear() }
+                }
                 val homeFactory = remember(repository) { factory { HomeViewModel(repository, applicationContext) } }
                 val ridesFactory = remember(repository) { factory { RidesViewModel(repository) } }
-                val homeVm: HomeViewModel = viewModel(factory = homeFactory)
+                val homeVm: HomeViewModel = viewModel(viewModelStoreOwner = vehicleScope, factory = homeFactory)
                 val homeState by homeVm.state.collectAsStateWithLifecycle()
-
-                LifecycleResumeEffect(Unit) {
-                    if (store.isLoggedIn()) homeVm.refresh()
-                    onPauseOrDispose { }
-                }
-
-                val start = remember(store) { if (store.isLoggedIn()) "home" else "login" }
+                val snackbars = remember(vehicleScope) { SnackbarHostState() }
                 val backStack by nav.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
+                val showsScooterStatus = currentRoute == "home" || currentRoute == "energy"
+
+                LifecycleResumeEffect(homeVm, showsScooterStatus) {
+                    if (showsScooterStatus && store.isLoggedIn()) homeVm.refresh()
+                    onPauseOrDispose { }
+                }
+                LaunchedEffect(homeState.commandMessage, snackbars) {
+                    val message = homeState.commandMessage ?: return@LaunchedEffect
+                    snackbars.showSnackbar(message)
+                    homeVm.dismissCommandMessage(message)
+                }
+
+                fun resetVehicleScreens(route: String) {
+                    start = route
+                    vehicleScreenVersion++
+                    ScooterAlerts.onVehicleSelectionChanged(applicationContext)
+                    WidgetSnapshot.clear(applicationContext)
+                    ScooterWidgetProvider.refresh(applicationContext)
+                }
+
+                fun signOut() {
+                    repository.signOut()
+                    resetVehicleScreens("login")
+                }
+
+                // A token refresh that failed irrecoverably clears the session on a
+                // background thread; route back to sign-in when that happens.
+                LaunchedEffect(store) {
+                    store.forcedLogout.collect {
+                        repository.signOut()
+                        resetVehicleScreens("login")
+                    }
+                }
                 val showBar = currentRoute in TABS.map { it.route }
-                val showLockFab = currentRoute == "home" || currentRoute == "energy"
+                val showLockFab = homeState.locked != null && showsScooterStatus
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -175,14 +233,27 @@ class MainActivity : ComponentActivity() {
                             popExitTransition = { fadeOut(tween(180)) },
                         ) {
                             composable("login") {
-                                LoginScreen(repo = repository, onContinue = {
-                                    homeVm.refresh()
-                                    nav.navigate("home") { popUpTo("login") { inclusive = true } }
-                                })
+                                LoginScreen(repo = repository, onContinue = { resetVehicleScreens("home") })
+                            }
+                            composable("chooseVehicle") {
+                                VehicleSelectionScreen(
+                                    repo = repository,
+                                    onVehicleSelected = { resetVehicleScreens("home") },
+                                    onNoVehicles = { resetVehicleScreens("home") },
+                                    autoSelectSingle = true,
+                                    onSignOut = ::signOut,
+                                )
+                            }
+                            composable("switchVehicle") {
+                                VehicleSelectionScreen(
+                                    repo = repository,
+                                    onVehicleSelected = { resetVehicleScreens("home") },
+                                    onBack = { nav.popBackStack() },
+                                )
                             }
                             composable("home") { HomeScreen(viewModel = homeVm) }
                             composable("energy") { EnergyScreen(homeVm) }
-                            composable("rides") { RidesScreen(viewModel(factory = ridesFactory)) }
+                            composable("rides") { RidesScreen(viewModel(viewModelStoreOwner = vehicleScope, factory = ridesFactory)) }
                             composable("tweaks") { TweaksScreen() }
                             composable("profile") {
                                 SettingsScreen(
@@ -194,6 +265,9 @@ class MainActivity : ComponentActivity() {
                                     onOpenGarage = { nav.navigate("garage") },
                                     onOpenExplorer = if (BuildConfig.API_EXPLORER) ({ nav.navigate("explorer") }) else null,
                                     onOpenSecurity = { nav.navigate("security") },
+                                    onSwitchVehicle = if (!homeState.busyCommand) ({ nav.navigate("switchVehicle") }) else null,
+                                    onSignOut = if (!homeState.busyCommand) ({ signOut() }) else null,
+                                    onSessionImported = { resetVehicleScreens("chooseVehicle") },
                                 )
                             }
                             composable(
@@ -218,12 +292,39 @@ class MainActivity : ComponentActivity() {
                                 nav = nav,
                                 currentRoute = currentRoute,
                                 showFab = showLockFab,
-                                locked = homeState.locked,
+                                locked = homeState.locked == true,
+                                canToggleLock = homeState.canToggleLock,
                                 onToggleLock = homeVm::toggleLock,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .navigationBarsPadding()
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
+                            )
+                        }
+                        SnackbarHost(
+                            hostState = snackbars,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(bottom = 85.dp),
+                        )
+
+                        if (homeState.confirmUnlock) {
+                            AlertDialog(
+                                onDismissRequest = { homeVm.dismissUnlockConfirm() },
+                                icon = { Icon(Icons.Rounded.LockOpen, contentDescription = null) },
+                                title = { Text("Unlock scooter?") },
+                                text = {
+                                    Text(
+                                        "This unlocks your scooter remotely. Anyone nearby could then switch it " +
+                                            "on, so unlock only when you're with it.",
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { homeVm.confirmUnlock() }) { Text("Unlock") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { homeVm.dismissUnlockConfirm() }) { Text("Cancel") }
+                                },
                             )
                         }
                     }
@@ -245,6 +346,7 @@ private fun ExpressiveFloatingNavDock(
     currentRoute: String?,
     showFab: Boolean,
     locked: Boolean,
+    canToggleLock: Boolean,
     onToggleLock: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -338,7 +440,7 @@ private fun ExpressiveFloatingNavDock(
                     .shadow(elevation = 12.dp, shape = RoundedCornerShape(fabRadius))
                     .clip(RoundedCornerShape(fabRadius))
                     .background(fabBg)
-                    .bouncyClickable(pressedScale = 0.88f, onClick = onToggleLock),
+                    .bouncyClickable(enabled = canToggleLock, pressedScale = 0.88f, onClick = onToggleLock),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

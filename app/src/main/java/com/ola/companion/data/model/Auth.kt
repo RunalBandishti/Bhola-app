@@ -7,10 +7,18 @@ data class ApiEnvelope<T>(
     @SerializedName("status") val status: String? = null,
     @SerializedName("status_code") val statusCode: Int? = null,
     @SerializedName("message") val message: String? = null,
+    // The real Kong envelope carries human-facing error text here (nq.c).
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("display_message") val displayMessage: String? = null,
     @SerializedName("result") val result: T? = null,
     @SerializedName("data") val data: T? = null,
 ) {
     val payload: T? get() = result ?: data
+
+    /** Server-provided error text, preferring the field the original shows first. */
+    val errorText: String? get() = displayMessage?.takeUnless(String::isBlank)
+        ?: message?.takeUnless(String::isBlank)
+        ?: title?.takeUnless(String::isBlank)
 }
 
 data class AuthSessionResponse(
@@ -45,6 +53,10 @@ data class VerifyOtpResponse(
     @SerializedName("text") val text: String? = null,
     @SerializedName("user_id") val userId: String? = null,
     @SerializedName("request_type") val requestType: String? = null,
+    // The SDK branches on next_screen after a SUCCESS status; "booking" is the
+    // normal logged-in path. Other values route to flows this app does not run.
+    @SerializedName("next_screen") val nextScreen: String? = null,
+    @SerializedName("login_allowed") val loginAllowed: Boolean? = null,
 )
 
 data class LoginResponse(
@@ -58,10 +70,18 @@ data class LoginResponse(
     @SerializedName("deviceid_mandatory") val deviceIdMandatory: Boolean? = null,
 )
 
+/**
+ * Response of `POST thor/v1/consumer/2w/token/refresh`.
+ * The original reads only `data.access_token` / `data.refresh_token`.
+ */
 data class RefreshTokenResponse(
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("data") val data: RefreshTokenData? = null,
+)
+
+data class RefreshTokenData(
     @SerializedName("access_token") val accessToken: String? = null,
     @SerializedName("refresh_token") val refreshToken: String? = null,
-    @SerializedName("expires_in") val expiresIn: Long? = null,
 )
 
 data class VehicleAuthRequest(
@@ -111,7 +131,9 @@ data class InitiateLoginRequest(
 
 data class InitiateLoginResponse(
     @SerializedName("mobile") val mobile: String? = null,
-    @SerializedName("verification_id") val verificationId: Long? = null,
+    // The Android SDK models verification_id as a String; a non-numeric id would
+    // make Gson throw if this were a Long.
+    @SerializedName("verification_id") val verificationId: String? = null,
     @SerializedName("dialing_code") val dialingCode: String? = null,
     @SerializedName("is_new_user") val isNewUser: Boolean? = null,
     @SerializedName("next_screen") val nextScreen: String? = null,
@@ -150,7 +172,8 @@ data class OemTokenData(
     @SerializedName("tenant") val tenant: String? = null,
     @SerializedName("oem_auth_token") val oemAuthToken: String? = null,
     @SerializedName("oem_refresh_token") val oemRefreshToken: String? = null,
-    @SerializedName("oem_user_created") val oemUserCreated: Boolean? = null,
+    // Server sends a String ("SIGN_UP"); a Boolean here makes Gson throw on parse.
+    @SerializedName("oem_user_created") val oemUserCreated: String? = null,
     @SerializedName("utm_uuid") val utmUuid: String? = null,
     @SerializedName("app_mode") val appMode: String? = null,
 )

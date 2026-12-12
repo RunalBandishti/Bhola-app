@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -21,6 +22,17 @@ val backendProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+// Override with -PrideMapTileBaseUrl for a cacheable, OSM-derived HTTPS XYZ tile service.
+val rideMapTileBaseUrl = providers.gradleProperty("rideMapTileBaseUrl")
+    .orElse("https://tile.openstreetmap.org/")
+    .map { value ->
+        val uri = URI(value)
+        require(uri.scheme == "https" && uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null) {
+            "rideMapTileBaseUrl must be an HTTPS base URL without credentials, a query, or a fragment"
+        }
+        uri.toASCIIString().trimEnd('/')
+    }
+
 android {
     namespace = "com.ola.companion"
     compileSdk = 36
@@ -29,8 +41,8 @@ android {
         applicationId = "com.ola.companion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         buildConfigField("String", "TELEGRAM_BOT_TOKEN", "\"${telegramProperties.getProperty("botToken", "")}\"")
         buildConfigField("String", "TELEGRAM_CHAT_ID", "\"${telegramProperties.getProperty("chatId", "")}\"")
@@ -40,6 +52,7 @@ android {
         buildConfigField("String", "DATA_BASE_URL", "\"${backendProperties.getProperty("dataBaseUrl", "")}\"")
         buildConfigField("String", "AUTH_BASE_URL", "\"${backendProperties.getProperty("authBaseUrl", "")}\"")
         buildConfigField("String", "MAPS_BASE_URL", "\"${backendProperties.getProperty("mapsBaseUrl", "")}\"")
+        buildConfigField("String", "RIDE_MAP_TILE_BASE_URL", "\"${rideMapTileBaseUrl.get()}\"")
     }
 
     flavorDimensions += "brand"
@@ -133,4 +146,5 @@ dependencies {
 
     implementation(project(":sola"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2")
+    testImplementation("junit:junit:4.13.2")
 }

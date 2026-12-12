@@ -3,12 +3,7 @@ package com.ola.companion.ui.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -40,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EvStation
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Luggage
@@ -53,7 +47,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,7 +69,6 @@ import coil.compose.AsyncImage
 import com.ola.companion.R
 import com.ola.companion.data.model.ScooterInfo
 import com.ola.companion.data.model.ScooterStatus
-import com.ola.companion.ui.common.ConnectedButtonGroup
 import com.ola.companion.ui.common.ExpressiveCard
 import com.ola.companion.ui.common.ExpressiveReveal
 import com.ola.companion.ui.common.EyebrowRow
@@ -88,7 +80,6 @@ import com.ola.companion.ui.common.bouncyClickable
 import com.ola.companion.ui.theme.DriveMode
 import com.ola.companion.ui.theme.LocalOlaExtendedColors
 import com.ola.companion.ui.theme.OlaMotion
-import kotlinx.coroutines.delay
 import java.util.Calendar
 
 @Composable
@@ -96,23 +87,16 @@ fun HomeScreen(viewModel: HomeViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val status = state.status
     val cs = MaterialTheme.colorScheme
-    var selectedMode by remember { mutableStateOf<DriveMode?>(null) }
-    val mode = selectedMode ?: DriveMode.from(status?.vehicleMode)
+    // The scooter never reports its active drive mode, so this is the user's range
+    // preview selection, defaulting to NORMAL as a neutral baseline — never a claim
+    // about the live mode.
+    val mode = state.previewMode ?: DriveMode.NORMAL
 
     var showLiveBanner by remember { mutableStateOf(false) }
-    var findingPulse by remember { mutableStateOf(false) }
-    var trunkFeedback by remember { mutableStateOf(false) }
 
-    LaunchedEffect(findingPulse) {
-        if (findingPulse) {
-            delay(2800)
-            findingPulse = false
-        }
-    }
-
-    val charging = status?.chargingStatus?.let {
-        it.contains("CHARGING", true) && !it.contains("NOT", true)
-    } ?: false
+    // charging_status_ex is the field the app trusts (via ScooterStatus.isCharging);
+    // charging_status is not parsed by the original and its vocabulary is unknown.
+    val charging = status?.isCharging == true
 
     LazyColumn(
         modifier = Modifier
@@ -222,8 +206,19 @@ fun HomeScreen(viewModel: HomeViewModel) {
                     mode = mode,
                     chargeLimit = state.chargeLimit,
                     charging = charging,
-                    findingPulse = findingPulse,
                 )
+            }
+        }
+
+        if (state.alarmActive) {
+            item {
+                ExpressiveReveal(delayIndex = 1) {
+                    AlarmAlertCard(
+                        fall = status?.isFallDetected == true,
+                        busy = state.busyCommand,
+                        onDeactivate = viewModel::deactivateAlarm,
+                    )
+                }
             }
         }
 
@@ -233,56 +228,18 @@ fun HomeScreen(viewModel: HomeViewModel) {
                     status = status,
                     charging = charging,
                     busy = state.busyCommand,
-                    trunkOpen = trunkFeedback || status?.trunkStatus.equals("OPEN", true),
-                    finding = findingPulse,
+                    canToggleLock = state.canToggleLock,
+                    canCommand = state.canCommand,
                     onToggleLock = viewModel::toggleLock,
-                    onToggleTrunk = { trunkFeedback = !trunkFeedback },
-                    onFind = { findingPulse = true },
+                    onOpenTrunk = viewModel::openTrunk,
+                    onFind = { viewModel.findScooter(true) },
                 )
             }
         }
 
         item {
             ExpressiveReveal(delayIndex = 2) {
-                ExpressiveCard(Modifier.fillMaxWidth()) {
-                    EyebrowRow(
-                        left = "Ride mode",
-                        right = "Top ${mode.topSpeedLabel} · Regen ${mode.regenLabel}",
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    ConnectedButtonGroup(
-                        items = DriveMode.entries,
-                        selected = mode,
-                        labelOf = { it.label },
-                        onSelect = { m ->
-                            selectedMode = m
-                            viewModel.setDriveMode(m.label)
-                        },
-                        activeContainerOf = { m ->
-                            when (m) {
-                                DriveMode.SPORT -> Color(0xFFF59E0B)
-                                DriveMode.HYPER -> Color(0xFFFF5C72)
-                                else -> cs.primary
-                            }
-                        },
-                        activeContentOf = { m ->
-                            when (m) {
-                                DriveMode.SPORT -> Color(0xFF261400)
-                                DriveMode.HYPER -> Color(0xFF36000A)
-                                else -> cs.onPrimary
-                            }
-                        },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Rounded.Info, contentDescription = null, tint = cs.primary, modifier = Modifier.size(15.dp))
-                        Text(
-                            "HYPER requires at least 20% charge.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = cs.onSurfaceVariant,
-                        )
-                    }
-                }
+                RideModesCard(mode, state, viewModel)
             }
         }
 
@@ -297,10 +254,10 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 ExpressiveCard(Modifier.fillMaxWidth(), containerColor = cs.surfaceContainerHigh) {
                     EyebrowRow(left = "Signed in")
                     Spacer(Modifier.height(6.dp))
-                    Text("No scooter on this account", style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
+                    Text("No scooter selected", style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Login works and the token is live, but this account has no vehicle linked.",
+                        "Use Switch vehicle in Profile to check for linked scooters.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant,
                     )
@@ -330,7 +287,6 @@ private fun HeroCockpitCard(
     mode: DriveMode,
     chargeLimit: Int,
     charging: Boolean,
-    findingPulse: Boolean,
 ) {
     val cs = MaterialTheme.colorScheme
     val ext = LocalOlaExtendedColors.current
@@ -362,20 +318,6 @@ private fun HeroCockpitCard(
     }
     val statPillBg = if (dark) Color.Black.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.5f)
 
-    val inf = rememberInfiniteTransition(label = "heroMotion")
-    val hoverY by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = -5f,
-        animationSpec = infiniteRepeatable(tween(2300), RepeatMode.Reverse),
-        label = "hoverY",
-    )
-    val sonar by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing)),
-        label = "sonar",
-    )
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -389,14 +331,18 @@ private fun HeroCockpitCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val unlocked = status?.lockStatus.equals("UNLOCKED", true)
+                    val locked = status?.isLocked
                     Icon(
-                        if (unlocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                        if (locked == false) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
                         contentDescription = null,
                         tint = onHero,
                         modifier = Modifier.size(16.dp),
                     )
-                    val lockTxt = if (unlocked) "Unlocked" else "Secured"
+                    val lockTxt = when (locked) {
+                        true -> "Locked"
+                        false -> "Unlocked"
+                        null -> "Lock state unknown"
+                    }
                     val connTxt = if (status?.connected == true) "Connected" else "Offline"
                     Text(
                         "$lockTxt · $connTxt",
@@ -411,8 +357,10 @@ private fun HeroCockpitCard(
                         .background(Color.White.copy(alpha = 0.92f))
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                 ) {
+                    // Vehicle state (Parked / Riding / Vacation), not the drive mode —
+                    // the scooter never reports which drive mode is active.
                     Text(
-                        mode.label,
+                        status?.vehicleStateLabel ?: "State unknown",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFF0D1613),
                         fontWeight = FontWeight.Bold,
@@ -427,9 +375,7 @@ private fun HeroCockpitCard(
                 DriveMode.SPORT -> status?.range?.rangeSportAi
                 DriveMode.HYPER -> status?.range?.rangeHyperAi
                 DriveMode.NORMAL -> status?.range?.rangeAi
-            }?.toDoubleOrNull()?.toInt()
-                ?: status?.range?.primary
-                ?: status?.homeRange?.toDoubleOrNull()?.toInt()
+            }?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }?.toInt()
 
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 WavyCircularGauge(
@@ -442,7 +388,7 @@ private fun HeroCockpitCard(
                 )
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HeroStatTile("True range", modeRange?.let { "$it km" } ?: "— km", statPillBg, onHero, Modifier.weight(1f))
+                    HeroStatTile("${mode.label} range", modeRange?.let { "$it km" } ?: "— km", statPillBg, onHero, Modifier.weight(1f))
                     HeroStatTile("Charge cap", "to $chargeLimit%", statPillBg, onHero, Modifier.weight(1f))
                     HeroStatTile("Odometer", status?.odo?.odoInKm?.let { "${it.toInt()} km" } ?: "— km", statPillBg, onHero, Modifier.weight(1f))
                 }
@@ -519,54 +465,73 @@ private fun QuickControlsBento(
     status: ScooterStatus?,
     charging: Boolean,
     busy: Boolean,
-    trunkOpen: Boolean,
-    finding: Boolean,
+    canToggleLock: Boolean,
+    canCommand: Boolean,
     onToggleLock: () -> Unit,
-    onToggleTrunk: () -> Unit,
+    onOpenTrunk: () -> Unit,
     onFind: () -> Unit,
 ) {
-    val locked = !status?.lockStatus.equals("UNLOCKED", ignoreCase = true)
+    val locked = status?.isLocked
+    val trunkOpen = status?.isTrunkOpen
+    // Distinguish the real reasons a control is inactive: still loading, genuinely
+    // offline, or online-but-lock-state-unknown — never claim "offline" for the others.
+    val online = status?.connected == true
+    val checking = busy || status == null
     ExpressiveCard(Modifier.fillMaxWidth()) {
         EyebrowRow(
             left = "Quick controls",
-            right = when {
-                busy -> "Sending…"
-                trunkOpen -> "Trunk open"
-                locked -> "Armed"
-                else -> "Ready to ride"
-            },
+            right = if (busy) "Checking scooter…" else null,
         )
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MorphControlTile(
-                    title = if (locked) "Unlock" else "Lock",
-                    subtitle = if (busy) "Sending…" else if (locked) "Tap to wake" else "Scooter unlocked",
-                    icon = if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                    active = !locked,
+                    title = when (locked) {
+                        true -> "Unlock"
+                        false -> "Lock"
+                        null -> "Scooter lock"
+                    },
+                    subtitle = when {
+                        checking -> "Checking scooter…"
+                        !online -> "Scooter offline"
+                        locked == null -> "Lock state unknown"
+                        locked == true -> "Reported locked"
+                        else -> "Reported unlocked"
+                    },
+                    icon = if (locked == false) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                    active = locked == false,
                     useTertiary = false,
                     modifier = Modifier.weight(1f),
-                    onClick = onToggleLock,
+                    onClick = onToggleLock.takeIf { canToggleLock },
                 )
                 MorphControlTile(
-                    title = "Trunk",
-                    subtitle = if (trunkOpen) "Boot unlatched" else "Tap to pop seat",
+                    title = "Boot",
+                    subtitle = when {
+                        checking -> "Checking scooter…"
+                        !online -> "Scooter offline"
+                        trunkOpen == true -> "Reported open"
+                        else -> "Tap to pop the boot"
+                    },
                     icon = Icons.Rounded.Luggage,
-                    active = trunkOpen,
+                    active = trunkOpen == true,
                     useTertiary = true,
                     modifier = Modifier.weight(1f),
-                    onClick = onToggleTrunk,
+                    onClick = onOpenTrunk.takeIf { canCommand },
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MorphControlTile(
                     title = "Find",
-                    subtitle = if (finding) "Horn & LEDs pulsing…" else "Horn + headlamps",
+                    subtitle = when {
+                        checking -> "Checking scooter…"
+                        !online -> "Scooter offline"
+                        else -> "Horn + lights"
+                    },
                     icon = Icons.Rounded.NotificationsActive,
-                    active = finding,
+                    active = false,
                     useTertiary = true,
                     modifier = Modifier.weight(1f),
-                    onClick = onFind,
+                    onClick = onFind.takeIf { canCommand },
                 )
                 MorphControlTile(
                     title = "Charging",
@@ -575,9 +540,62 @@ private fun QuickControlsBento(
                     active = charging,
                     useTertiary = false,
                     modifier = Modifier.weight(1f),
-                    onClick = { },
                 )
             }
+        }
+    }
+}
+
+/** Shown only when the scooter reports a tamper or fall alarm; lets the owner silence it. */
+@Composable
+private fun AlarmAlertCard(fall: Boolean, busy: Boolean, onDeactivate: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    ExpressiveCard(
+        Modifier.fillMaxWidth(),
+        containerColor = cs.errorContainer,
+        cornerRadius = 24.dp,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(cs.error),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = cs.onError, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (fall) "Fall detected" else "Tamper alert",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = cs.onErrorContainer,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "The scooter is sounding its alarm.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onErrorContainer.copy(alpha = 0.82f),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .background(cs.error)
+                .then(if (!busy) Modifier.bouncyClickable(pressedScale = 0.96f, onClick = onDeactivate) else Modifier)
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (busy) "Working…" else "Deactivate alarm",
+                style = MaterialTheme.typography.titleSmall,
+                color = cs.onError,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
@@ -590,7 +608,7 @@ private fun MorphControlTile(
     active: Boolean,
     useTertiary: Boolean,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val corner by animateDpAsState(
@@ -632,7 +650,7 @@ private fun MorphControlTile(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
             .background(tileBg)
-            .bouncyClickable(pressedScale = 0.94f, onClick = onClick)
+            .then(if (onClick != null) Modifier.bouncyClickable(pressedScale = 0.94f, onClick = onClick) else Modifier)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

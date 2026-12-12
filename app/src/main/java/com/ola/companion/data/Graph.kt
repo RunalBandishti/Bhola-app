@@ -70,12 +70,18 @@ object Graph {
             level = HttpLoggingInterceptor.Level.BASIC
         }
 
-        fun <T> api(baseUrl: String, service: Class<T>, vararg interceptors: Interceptor): T =
+        fun <T> api(
+            baseUrl: String,
+            service: Class<T>,
+            authenticator: okhttp3.Authenticator? = null,
+            interceptors: List<Interceptor> = emptyList(),
+        ): T =
             Retrofit.Builder()
                 .baseUrl(baseUrl)
                 .client(
                     OkHttpClient.Builder()
                         .apply { interceptors.forEach { addInterceptor(it) } }
+                        .apply { authenticator?.let { authenticator(it) } }
                         .addInterceptor(logging)
                         .connectTimeout(20, TimeUnit.SECONDS)
                         .readTimeout(30, TimeUnit.SECONDS)
@@ -89,12 +95,18 @@ object Graph {
         val authInterceptor = AuthInterceptor(store)
         val authBodyLogger = AuthBodyLogger()
 
+        // Refresh client carries the Kong headers but NOT the authenticator, so a
+        // 401 on the refresh call cannot re-enter the refresh path.
+        val refreshApi = api(dataBase, com.ola.companion.data.api.RefreshApi::class.java, interceptors = listOf(dataInterceptor))
+        // One shared authenticator so refreshes are serialised across every data client.
+        val tokenAuthenticator = TokenAuthenticator(store) { refreshApi }
+
         return OlaRepository(
-            api = api(dataBase, OlaApi::class.java, dataInterceptor),
-            authApi = api(authBase, AuthApi::class.java, authInterceptor, authBodyLogger),
-            tokenExchangeApi = api(dataBase, TokenExchangeApi::class.java, dataInterceptor),
-            mapsApi = api(mapsBase, MapsApi::class.java, dataInterceptor),
-            full = api(dataBase, com.ola.companion.data.api.FullOlaApi::class.java, dataInterceptor),
+            api = api(dataBase, OlaApi::class.java, tokenAuthenticator, listOf(dataInterceptor)),
+            authApi = api(authBase, AuthApi::class.java, interceptors = listOf(authInterceptor, authBodyLogger)),
+            tokenExchangeApi = api(dataBase, TokenExchangeApi::class.java, interceptors = listOf(dataInterceptor)),
+            mapsApi = api(mapsBase, MapsApi::class.java, interceptors = listOf(dataInterceptor)),
+            full = api(dataBase, com.ola.companion.data.api.FullOlaApi::class.java, tokenAuthenticator, listOf(dataInterceptor)),
             tokenStore = store,
             context = context,
             dataBaseUrl = dataBase,

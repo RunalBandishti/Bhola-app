@@ -78,7 +78,27 @@ fun LoginScreen(repo: OlaRepository, onContinue: () -> Unit) {
     var otp by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var signedIn by remember(repo) { mutableStateOf(repo.isLive) }
     val scope = rememberCoroutineScope()
+
+    if (signedIn) {
+        VehicleSelectionScreen(
+            repo = repo,
+            onVehicleSelected = onContinue,
+            onNoVehicles = onContinue,
+            autoSelectSingle = true,
+            onSignOut = {
+                repo.signOut()
+                signedIn = false
+                otpStep = false
+                verificationId = ""
+                otp = ""
+                mobile = ""
+                message = null
+            },
+        )
+        return
+    }
 
     val inf = rememberInfiniteTransition(label = "brandBurst")
     val spin by inf.animateFloat(
@@ -156,6 +176,7 @@ fun LoginScreen(repo: OlaRepository, onContinue: () -> Unit) {
                         OutlinedTextField(
                             value = mobile,
                             onValueChange = { mobile = it.filter(Char::isDigit).take(10) },
+                            enabled = !busy,
                             singleLine = true,
                             shape = RoundedCornerShape(18.dp),
                             placeholder = { Text("10-digit mobile", color = cs.outline) },
@@ -176,6 +197,7 @@ fun LoginScreen(repo: OlaRepository, onContinue: () -> Unit) {
                         OutlinedTextField(
                             value = otp,
                             onValueChange = { otp = it.filter(Char::isDigit).take(6) },
+                            enabled = !busy,
                             singleLine = true,
                             shape = RoundedCornerShape(18.dp),
                             placeholder = { Text("6-digit OTP code", color = cs.outline) },
@@ -195,7 +217,11 @@ fun LoginScreen(repo: OlaRepository, onContinue: () -> Unit) {
                             "Change phone number",
                             style = MaterialTheme.typography.labelLarge,
                             color = cs.primary,
-                            modifier = Modifier.bouncyClickable { otpStep = false; otp = ""; message = null },
+                            modifier = Modifier.bouncyClickable(enabled = !busy) {
+                                otpStep = false
+                                otp = ""
+                                message = null
+                            },
                         )
                     }
                 }
@@ -230,18 +256,24 @@ fun LoginScreen(repo: OlaRepository, onContinue: () -> Unit) {
                                     }
                                     when (val r = repo.requestOtp(mobile)) {
                                         is Result.Ok -> {
-                                            verificationId = r.value.verificationId?.toString().orEmpty()
+                                            val id = r.value.verificationId
+                                            if (id == null) {
+                                                message = r.value.text ?: "No verification code was requested. Try again."
+                                                return@launch
+                                            }
+                                            verificationId = id.toString()
                                             otpStep = true
                                             message = r.value.text ?: "Code sent."
                                         }
                                         is Result.Err -> message = r.message
                                     }
                                 } else {
+                                    if (otp.length != 6) {
+                                        message = "Enter the 6-digit code."
+                                        return@launch
+                                    }
                                     when (val r = repo.verifyOtp(mobile, verificationId, otp)) {
-                                        is Result.Ok -> {
-                                            repo.signIn(mobile)
-                                            onContinue()
-                                        }
+                                        is Result.Ok -> signedIn = true
                                         is Result.Err -> message = r.message
                                     }
                                 }

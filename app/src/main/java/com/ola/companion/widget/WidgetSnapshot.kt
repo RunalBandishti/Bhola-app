@@ -1,6 +1,7 @@
 package com.ola.companion.widget
 
 import android.content.Context
+import com.ola.companion.data.Graph
 import com.ola.companion.data.model.ScooterInfo
 import com.ola.companion.data.model.ScooterStatus
 
@@ -12,14 +13,23 @@ object WidgetSnapshot {
     private fun prefs(context: Context) =
         context.getSharedPreferences("ola_widget", Context.MODE_PRIVATE)
 
-    fun write(context: Context, status: ScooterStatus, info: ScooterInfo?) {
-        val charging = status.chargingStatus?.let {
-            it.contains("CHARGING", true) && !it.contains("NOT", true)
-        } ?: false
+    fun clear(context: Context) {
+        prefs(context).edit().clear().apply()
+    }
+
+    fun write(context: Context, vehicleId: String, status: ScooterStatus, info: ScooterInfo?) {
+        val store = Graph.tokenStore(context)
+        if (vehicleId != store.udaUuid) return
+        val charging = status.isCharging
         val range = status.range?.primary ?: status.homeRange?.toDoubleOrNull()?.toInt()
-        val lock = if (status.lockStatus.equals("UNLOCKED", true)) "Unlocked" else "Locked"
-        val name = info?.vehicleName ?: prefs(context).getString("name", null) ?: "Your Ola"
+        val lock = when (status.isLocked) {
+            true -> "Locked"
+            false -> "Unlocked"
+            null -> "Lock state unknown"
+        }
+        val name = info?.vehicleName ?: store.lastVehicleName ?: "Your Ola"
         prefs(context).edit()
+            .putString("vehicle_id", vehicleId)
             .putString("name", name)
             .putInt("battery", status.socPercent ?: -1)
             .putString("range", range?.let { "$it km range" } ?: "— km range")
@@ -29,6 +39,10 @@ object WidgetSnapshot {
 
     fun read(context: Context): Snap {
         val p = prefs(context)
+        val vehicleId = Graph.tokenStore(context).udaUuid
+        if (vehicleId == null || vehicleId != p.getString("vehicle_id", null)) {
+            return Snap("Your Ola", -1, "— km range", "Open app to sync")
+        }
         return Snap(
             name = p.getString("name", "Your Ola") ?: "Your Ola",
             battery = p.getInt("battery", -1),

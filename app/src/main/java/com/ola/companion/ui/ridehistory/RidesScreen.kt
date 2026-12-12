@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ola.companion.data.model.RideRecord
 import com.ola.companion.ui.common.ExpressiveCard
@@ -71,6 +72,12 @@ fun RidesScreen(viewModel: RidesViewModel) {
     val rides = state.rides
     val longest = rides.maxByOrNull { it.distance ?: 0.0 }
     var inspectedRide by remember { mutableStateOf<RideRecord?>(null) }
+    var showScooterMap by remember { mutableStateOf(false) }
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshLocation()
+        onPauseOrDispose { }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -102,6 +109,15 @@ fun RidesScreen(viewModel: RidesViewModel) {
                     Text("${rides.size} logged", style = MaterialTheme.typography.labelSmall, color = cs.onSurface)
                 }
             }
+        }
+
+        item(key = "scooter-location") {
+            RideLocationCard(
+                location = state.location,
+                showMap = showScooterMap,
+                onShowMapChange = { showScooterMap = it },
+                onRefresh = viewModel::refreshLocation,
+            )
         }
 
         item {

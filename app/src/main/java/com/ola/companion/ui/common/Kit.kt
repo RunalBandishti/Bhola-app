@@ -455,6 +455,7 @@ fun <T> ConnectedButtonGroup(
     modifier: Modifier = Modifier,
     activeContainerOf: @Composable (T) -> Color = { MaterialTheme.colorScheme.primary },
     activeContentOf: @Composable (T) -> Color = { MaterialTheme.colorScheme.onPrimary },
+    enabled: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -507,7 +508,7 @@ fun <T> ConnectedButtonGroup(
                     .height(44.dp)
                     .clip(shape)
                     .background(bg)
-                    .bouncyClickable(pressedScale = 0.94f) { onSelect(item) },
+                    .bouncyClickable(enabled = enabled, pressedScale = 0.94f) { onSelect(item) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

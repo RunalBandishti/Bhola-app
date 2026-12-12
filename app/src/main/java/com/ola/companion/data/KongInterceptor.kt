@@ -5,6 +5,7 @@ import android.content.Context
 import android.provider.Settings
 import okhttp3.Interceptor
 import okhttp3.Response
+import java.io.IOException
 import java.util.UUID
 
 /**
@@ -22,7 +23,8 @@ class KongInterceptor(
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val builder = chain.request().newBuilder()
+        val request = chain.request()
+        val builder = request.newBuilder()
             .header("X-Device-ID", deviceId)
             .header("X-Request-ID", UUID.randomUUID().toString())
             .header("X-APP-VERSION", "v5.7.0")
@@ -34,8 +36,16 @@ class KongInterceptor(
             .header("client", "APP")
             .header("priority", "u=3, i")
 
-        tokenStore.udaUuid?.takeIf { it.isNotBlank() }?.let { builder.header("X-UDA-UUID", it) }
-        tokenStore.oemAuthToken?.takeIf { it.isNotBlank() }?.let { builder.header("X-ACCESS-TOKEN", it) }
+        val current = tokenStore.vehicleSession()
+        val pinned = request.tag(VehicleSession::class.java)
+        if (pinned != null && (pinned.version != current.version || pinned.vehicleId != null && pinned != current)) {
+            throw IOException("Selected scooter or sign-in changed")
+        }
+        val session = pinned ?: current
+        session.vehicleId?.let { builder.header("X-UDA-UUID", it) }
+        // Read the live token so a refresh (which rotates it without changing the
+        // session identity) is picked up by the next request.
+        tokenStore.oemAuthToken?.takeUnless(String::isBlank)?.let { builder.header("X-ACCESS-TOKEN", it) }
 
         return chain.proceed(builder.build())
     }

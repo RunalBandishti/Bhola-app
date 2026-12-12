@@ -67,9 +67,7 @@ fun EnergyScreen(viewModel: HomeViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     val soc = state.status?.socPercent ?: 0
-    val charging = state.status?.chargingStatus?.let {
-        it.contains("CHARGING", true) && !it.contains("NOT", true)
-    } ?: false
+    val charging = state.status?.isCharging == true
     var showScheduleSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
