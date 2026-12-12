@@ -6,38 +6,6 @@ official **Companion 5.4.1** (`com.olaelectric.companion`).
 Built by static analysis of the shipped APK. No official SDK, no affiliation with
 Ola Electric. Personal use only.
 
-## What was recovered
-
-| Item | Value | Source |
-|---|---|---|
-| Data gateway | `https://kong2.olaelectric.com/` | `ak/r.java` |
-| Auth host | `https://apps2.olacabs.com/` | `OlaLoginManager.java:114` |
-| Maps host | `https://maps.olaelectric.com/` | live probe (Kong 404s these routes) |
-| Endpoints | 138 paths | `tq/e.java` (KongService), `kj/a.java` (LoginApi) |
-| Auth headers | `X-ACCESS-TOKEN`, `X-UDA-UUID`, `X-Device-ID`, `X-APP-VERSION` | `sq/e.java` KongInterceptor |
-| Device constants | `COMPANION_APP`, `ANDROID`, versionCode `1344` | `uq/h.java` |
-| Token refresh | `POST thor/v1/consumer/2w/token/refresh` + `X-REFRESH-TOKEN` | `tq/h.java` |
-| Brand colour | `#D4DB28` neon lime on black | `resources.arsc` → `ola_green_flurescent_text` |
-| Scooter state | 30 fields incl. `battery_soc`, `range`, `lock_status` | `ScooterStatusResponseData` |
-
-Full contract: [`docs/API.md`](docs/API.md).
-
-## The direct path (second app analysed)
-
-[`docs/SOLA.md`](docs/SOLA.md) covers **Sola 1.0.5** (`dev.sola`), which talks to the
-scooter over WiFi instead of the cloud. It answers what the cloud client could not:
-
-- gRPC service `wifican.WifiCanRpc` on port **50005**, discovered by TCP probe.
-- Methods: `CanDumpStream`, `WriteCanFrame`, `Get/SetVehicleOperationMode`,
-  `GetVehicleIdentifiers`, `GetSwVersion`, `ExecuteADBCommand`.
-- **Full UDS seed/key algorithm** for BMS/VCU/MCU with CAN IDs — implemented in
-  [`tools/seedkey.py`](tools/seedkey.py).
-- Modes `normal` / `service` / `mfg` via `persist.ola.security.scootermode`.
-- 236-message, 1,264-signal CAN database in [`docs/sola-assets/`](docs/sola-assets/).
-
-That path requires the scooter to expose the `olatool` WiFi-CAN bridge, and
-`ExecuteADBCommand` plus its provisioning script amount to root on the vehicle.
-
 ## Screens
 
 - **Home** — battery ring gauge, lock/unlock, range, ODO, charging estimates, lifetime savings.
